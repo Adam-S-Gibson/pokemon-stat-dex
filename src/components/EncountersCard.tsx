@@ -196,7 +196,7 @@ export const EncountersCard = ({
                   : "This Pokémon cannot be encountered in the wild — obtained by evolution, trade, event, or transfer."}
               </p>
             ) : (
-              <div className="overflow-x-auto border-2 border-(--color-gb-ink)">
+              <div className="overflow-x-auto border-2 border-(--color-gb-ink) [content-visibility:auto] [contain-intrinsic-size:auto_600px]">
                 <table className="w-full text-base">
                   <thead className="bg-(--color-gb-ink) text-(--color-gb-off) font-pixel text-[0.55rem] uppercase">
                     <tr>

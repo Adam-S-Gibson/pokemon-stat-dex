@@ -2,12 +2,19 @@ import { lazy, Suspense, SVGProps } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useSpeciesList } from "@/lib/queries";
 
-const SearchBar = lazy(() =>
-  import("@/components/SearchBar").then((m) => ({ default: m.SearchBar })),
-);
+const loadSearchBar = () =>
+  import("@/components/SearchBar").then((m) => ({ default: m.SearchBar }));
+const SearchBar = lazy(loadSearchBar);
+const preloadSearchBar = () => {
+  void loadSearchBar();
+};
 
 const SearchBarFallback = () => (
-  <div className="pixel-panel-flat h-[44px] w-full bg-(--color-gb-off)" />
+  <div
+    className="pixel-panel-flat h-[44px] w-full bg-(--color-gb-off)"
+    onPointerEnter={preloadSearchBar}
+    onFocus={preloadSearchBar}
+  />
 );
 
 const POKEBALL_LOGO = `${import.meta.env.BASE_URL}pokeball.svg`;
@@ -20,7 +27,7 @@ export const NavigationBar = () => {
   const max = data?.pokemonList.length ?? 1;
 
   return (
-    <div className="p-2 w-full max-w-5xl">
+    <div className="px-3 py-2 sm:px-4 w-full max-w-5xl">
       <div className="pixel-panel flex items-center justify-between gap-2 p-2">
         <button
           type="button"

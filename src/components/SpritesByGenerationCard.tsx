@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { GenerationSprites } from "@/types/pokemonDataTypes";
 import { generationLabel } from "@/lib/generations";
@@ -55,20 +55,24 @@ export const SpritesByGenerationCard = ({
   onToggleShiny,
 }: SpritesByGenerationCardProps) => {
   const [broken, setBroken] = useState<Set<string>>(() => new Set());
-  const populated = forms
-    .map((f) => ({
-      ...f,
-      generations: f.generations
-        .map((gen) => ({
-          ...gen,
-          games: gen.games.filter((g) => {
-            const url = shiny && g.shinyUrl ? g.shinyUrl : g.url;
-            return !broken.has(url);
-          }),
+  const populated = useMemo(
+    () =>
+      forms
+        .map((f) => ({
+          ...f,
+          generations: f.generations
+            .map((gen) => ({
+              ...gen,
+              games: gen.games.filter((g) => {
+                const url = shiny && g.shinyUrl ? g.shinyUrl : g.url;
+                return !broken.has(url);
+              }),
+            }))
+            .filter((gen) => gen.games.length > 0),
         }))
-        .filter((gen) => gen.games.length > 0),
-    }))
-    .filter((f) => f.generations.length > 0);
+        .filter((f) => f.generations.length > 0),
+    [forms, shiny, broken],
+  );
   const [activeLabel, setActiveLabel] = useState<string | undefined>();
 
   const markBroken = (url: string) =>
@@ -138,7 +142,10 @@ export const SpritesByGenerationCard = ({
       </CardHeader>
       <CardContent className="space-y-6">
         {active.generations.map((gen) => (
-          <section key={gen.generationKey}>
+          <section
+            key={gen.generationKey}
+            className="[content-visibility:auto] [contain-intrinsic-size:auto_300px]"
+          >
             <h3 className="font-pixel text-[0.65rem] uppercase tracking-wide mb-3 text-(--color-gb-shadow)">
               {sectionLabel(gen.generationKey, gen.generation)}
             </h3>

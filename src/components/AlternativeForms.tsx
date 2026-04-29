@@ -10,7 +10,11 @@ interface AlternativeFormsProps {
   images?: ImageData[];
 }
 
-export const AlternativeForms = ({ images = [] }: AlternativeFormsProps) => {
+const EMPTY_IMAGES: readonly ImageData[] = [];
+
+export const AlternativeForms = ({
+  images = EMPTY_IMAGES as ImageData[],
+}: AlternativeFormsProps) => {
   if (images.length === 0) {
     return (
       <div className="pixel-panel-flat p-4">

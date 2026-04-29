@@ -12,6 +12,8 @@ interface TitleCardProps {
   onToggleShiny?: () => void;
 }
 
+const EMPTY_TYPES: readonly string[] = [];
+
 const formatFormSuffix = (form: string): string =>
   form
     .split("-")
@@ -23,7 +25,7 @@ export const PokemonTitleCard = ({
   shinyImageSrc,
   pokemonName,
   formName,
-  pokemonTypes = [],
+  pokemonTypes = EMPTY_TYPES as string[],
   shiny = false,
   onToggleShiny,
 }: TitleCardProps) => {

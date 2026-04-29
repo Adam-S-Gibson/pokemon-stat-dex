@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useGenerations } from "@/lib/queries";
 import { generationLabel } from "@/lib/generations";
@@ -12,15 +12,30 @@ export const HomePage = () => {
   const generations = useMemo(() => data?.generations ?? [], [data]);
   const [selectedGen, setSelectedGen] = useState<number>(1);
   const [filter, setFilter] = useState("");
+  const deferredFilter = useDeferredValue(filter);
 
   const currentSpecies = useMemo(() => {
     const all = generations.find((g) => g.id === selectedGen)?.species ?? [];
-    const q = filter.trim().toLowerCase();
+    const q = deferredFilter.trim().toLowerCase();
     if (!q) return all;
     return all.filter(
       (s) => s.name.includes(q) || String(s.id).padStart(4, "0").includes(q),
     );
-  }, [generations, selectedGen, filter]);
+  }, [generations, selectedGen, deferredFilter]);
+
+  useEffect(() => {
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const schedule =
+      w.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 200));
+    const cancel = w.cancelIdleCallback ?? window.clearTimeout;
+    const id = schedule(() => {
+      void import("@/components/SearchBar");
+    });
+    return () => cancel(id as number);
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col items-center py-8 px-4">
