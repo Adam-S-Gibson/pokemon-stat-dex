@@ -1,23 +1,21 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { PixelSelect } from "@/components/ui/PixelSelect";
 import { TypeChip } from "@/components/TypeChip";
 import { PokemonMove } from "@/types/pokemonDataTypes";
+import { groupMovesByMethod } from "@/lib/moves";
 import { formatName } from "@/lib/utils";
+import {
+  VERSION_GROUP_TO_VERSIONS,
+  VERSION_TO_GROUP,
+} from "@/lib/versionGroups";
 
 interface MovesCardProps {
   moves: PokemonMove[];
   loading?: boolean;
-}
-
-interface GroupedMove {
-  key: string;
-  name: string;
-  level: number;
-  type: string;
-  damageClass: string;
-  power: number | null;
-  accuracy: number | null;
-  pp: number | null;
+  generationId?: number | null;
+  version?: string | null;
+  onVersionChange?: (version: string) => void;
 }
 
 const METHOD_LABELS: Record<string, string> = {
@@ -42,47 +40,15 @@ const formatMoveName = (name: string): string =>
     .map((word) => formatName(word))
     .join(" ");
 
-const groupMoves = (moves: PokemonMove[]): Record<string, GroupedMove[]> => {
-  const byMethod: Record<string, Map<string, GroupedMove>> = {};
+const formatVersionGroup = (name: string): string =>
+  name
+    .split("-")
+    .map((word) => formatName(word))
+    .join(" ");
 
-  for (const entry of moves) {
-    const method = entry.moveLearnMethod.name;
-    if (!byMethod[method]) byMethod[method] = new Map();
-    const bucket = byMethod[method];
-    const moveName = entry.move.name;
-    const existing = bucket.get(moveName);
-
-    if (!existing) {
-      bucket.set(moveName, {
-        key: `${method}-${moveName}`,
-        name: moveName,
-        level: entry.level,
-        type: entry.move.moveType.name,
-        damageClass: entry.move.damageClass?.name ?? "status",
-        power: entry.move.power,
-        accuracy: entry.move.accuracy,
-        pp: entry.move.pp,
-      });
-    } else if (method === "level-up" && entry.level > 0) {
-      if (existing.level === 0 || entry.level < existing.level) {
-        existing.level = entry.level;
-      }
-    }
-  }
-
-  const result: Record<string, GroupedMove[]> = {};
-  for (const [method, bucket] of Object.entries(byMethod)) {
-    const list = Array.from(bucket.values());
-    list.sort((a, b) => {
-      if (method === "level-up" && a.level !== b.level) {
-        return a.level - b.level;
-      }
-      return a.name.localeCompare(b.name);
-    });
-    result[method] = list;
-  }
-  return result;
-};
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+const generationLabel = (gen: number): string =>
+  gen >= 1 && gen <= ROMAN.length ? `Gen ${ROMAN[gen - 1]}` : "Other";
 
 const DAMAGE_CLASS_LABEL: Record<string, string> = {
   physical: "Physical",
@@ -90,8 +56,60 @@ const DAMAGE_CLASS_LABEL: Record<string, string> = {
   status: "Status",
 };
 
-export const MovesCard = ({ moves, loading = false }: MovesCardProps) => {
-  const grouped = useMemo(() => groupMoves(moves), [moves]);
+export const MovesCard = ({
+  moves,
+  loading = false,
+  generationId = null,
+  version = null,
+  onVersionChange,
+}: MovesCardProps) => {
+  const versionGroups = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const m of moves) {
+      if (!map.has(m.versionGroup.name)) {
+        map.set(m.versionGroup.name, m.versionGroup.generation_id);
+      }
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
+      .map(([name, generation]) => ({ name, generation }));
+  }, [moves]);
+
+  const visibleVersionGroups = useMemo(
+    () =>
+      generationId === null
+        ? versionGroups
+        : versionGroups.filter((vg) => vg.generation === generationId),
+    [versionGroups, generationId],
+  );
+
+  const versionDerivedVG = version ? VERSION_TO_GROUP[version] ?? null : null;
+  const currentVG = useMemo(() => {
+    if (
+      versionDerivedVG &&
+      visibleVersionGroups.some((vg) => vg.name === versionDerivedVG)
+    ) {
+      return versionDerivedVG;
+    }
+    return visibleVersionGroups[visibleVersionGroups.length - 1]?.name ?? null;
+  }, [versionDerivedVG, visibleVersionGroups]);
+
+  const handleVGChange = (vg: string) => {
+    if (!onVersionChange) return;
+    const next = VERSION_GROUP_TO_VERSIONS[vg]?.[0];
+    if (next) onVersionChange(next);
+  };
+
+  const filteredMoves = useMemo(
+    () =>
+      currentVG ? moves.filter((m) => m.versionGroup.name === currentVG) : [],
+    [moves, currentVG],
+  );
+
+  const grouped = useMemo(
+    () => groupMovesByMethod(filteredMoves),
+    [filteredMoves],
+  );
   const methods = useMemo(() => {
     const present = Object.keys(grouped);
     const known = METHOD_ORDER.filter((m) => present.includes(m));
@@ -103,6 +121,10 @@ export const MovesCard = ({ moves, loading = false }: MovesCardProps) => {
   const currentMethod = activeMethod ?? methods[0] ?? null;
   const currentMoves = currentMethod ? grouped[currentMethod] : [];
   const showLevelColumn = currentMethod === "level-up";
+
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const toggleRow = (key: string) =>
+    setExpandedKey((prev) => (prev === key ? null : key));
 
   return (
     <Card>
@@ -116,30 +138,60 @@ export const MovesCard = ({ moves, loading = false }: MovesCardProps) => {
           <p className="text-base">No moves found.</p>
         ) : (
           <>
-            <div
-              role="tablist"
-              aria-label="Move learn methods"
-              className="flex flex-wrap gap-2 mb-4"
-            >
-              {methods.map((method) => {
-                const isActive = method === currentMethod;
-                return (
-                  <button
-                    key={method}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-pressed={isActive}
-                    onClick={() => setActiveMethod(method)}
-                    className="pixel-button text-[0.55rem]!"
-                  >
-                    {formatMethodLabel(method)}
-                    <span className="ml-1.5 opacity-75">
-                      ({grouped[method].length})
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              {visibleVersionGroups.length > 1 && currentVG ? (
+                <label className="flex items-center gap-2">
+                  <span className="font-pixel text-[0.55rem] uppercase">
+                    Game
+                  </span>
+                  <PixelSelect
+                    ariaLabel="Version group"
+                    value={currentVG}
+                    onChange={(v) => {
+                      handleVGChange(v);
+                      setExpandedKey(null);
+                    }}
+                    options={visibleVersionGroups.map((vg) => ({
+                      value: vg.name,
+                      label: formatVersionGroup(vg.name),
+                      group: generationLabel(vg.generation),
+                    }))}
+                  />
+                </label>
+              ) : (
+                <span />
+              )}
+
+              {currentMethod && (
+                <div
+                  role="tablist"
+                  aria-label="Move learn methods"
+                  className="flex flex-wrap gap-2"
+                >
+                  {methods.map((method) => {
+                    const isActive = method === currentMethod;
+                    return (
+                      <button
+                        key={method}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          setActiveMethod(method);
+                          setExpandedKey(null);
+                        }}
+                        className="pixel-button text-[0.55rem]!"
+                      >
+                        {formatMethodLabel(method)}
+                        <span className="ml-1.5 opacity-75">
+                          ({grouped[method].length})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="overflow-x-auto border-2 border-(--color-gb-ink)">
@@ -158,41 +210,69 @@ export const MovesCard = ({ moves, loading = false }: MovesCardProps) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {currentMoves.map((move, idx) => (
-                    <tr
-                      key={move.key}
-                      className={
-                        idx % 2 === 0
-                          ? "bg-(--color-gb-off)"
-                          : "bg-(--color-gb-screen-light)"
-                      }
-                    >
-                      {showLevelColumn && (
-                        <td className="px-2 py-1.5 tabular-nums">
-                          {move.level > 0 ? move.level : "—"}
-                        </td>
-                      )}
-                      <td className="px-2 py-1.5 font-semibold">
-                        {formatMoveName(move.name)}
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <TypeChip type={move.type} />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        {DAMAGE_CLASS_LABEL[move.damageClass] ??
-                          move.damageClass}
-                      </td>
-                      <td className="px-2 py-1.5 tabular-nums text-right">
-                        {move.power ?? "—"}
-                      </td>
-                      <td className="px-2 py-1.5 tabular-nums text-right">
-                        {move.accuracy ?? "—"}
-                      </td>
-                      <td className="px-2 py-1.5 tabular-nums text-right">
-                        {move.pp ?? "—"}
-                      </td>
-                    </tr>
-                  ))}
+                  {currentMoves.map((move, idx) => {
+                    const expanded = expandedKey === move.key;
+                    const rowBg =
+                      idx % 2 === 0
+                        ? "bg-(--color-gb-off)"
+                        : "bg-(--color-gb-screen-light)";
+                    const hasDetails = move.description || move.effect;
+                    const colSpan = showLevelColumn ? 7 : 6;
+                    return (
+                      <Fragment key={move.key}>
+                        <tr
+                          className={`${rowBg} ${hasDetails ? "cursor-pointer" : ""}`}
+                          onClick={hasDetails ? () => toggleRow(move.key) : undefined}
+                        >
+                          {showLevelColumn && (
+                            <td className="px-2 py-1.5 tabular-nums">
+                              {move.level > 0 ? move.level : "—"}
+                            </td>
+                          )}
+                          <td className="px-2 py-1.5 font-semibold">
+                            {formatMoveName(move.name)}
+                            {hasDetails && (
+                              <span className="ml-1 text-(--color-gb-shadow)">
+                                {expanded ? "▾" : "▸"}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <TypeChip type={move.type} />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            {DAMAGE_CLASS_LABEL[move.damageClass] ??
+                              move.damageClass}
+                          </td>
+                          <td className="px-2 py-1.5 tabular-nums text-right">
+                            {move.power ?? "—"}
+                          </td>
+                          <td className="px-2 py-1.5 tabular-nums text-right">
+                            {move.accuracy ?? "—"}
+                          </td>
+                          <td className="px-2 py-1.5 tabular-nums text-right">
+                            {move.pp ?? "—"}
+                          </td>
+                        </tr>
+                        {expanded && hasDetails && (
+                          <tr className={rowBg}>
+                            <td colSpan={colSpan} className="px-2 pb-3 pt-1">
+                              {move.description && (
+                                <p className="text-base italic">
+                                  {move.description}
+                                </p>
+                              )}
+                              {move.effect && (
+                                <p className="text-sm text-(--color-gb-shadow) mt-1">
+                                  {move.effect}
+                                </p>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -1,6 +1,6 @@
-import { lazy, Suspense, SVGProps, useContext } from "react";
+import { lazy, Suspense, SVGProps } from "react";
 import { useNavigate, useParams } from "react-router";
-import { PokemonContext } from "@/Providers/PokemonProvider";
+import { useSpeciesList } from "@/lib/queries";
 
 const SearchBar = lazy(() =>
   import("@/components/SearchBar").then((m) => ({ default: m.SearchBar })),
@@ -13,10 +13,11 @@ const SearchBarFallback = () => (
 const POKEBALL_LOGO = `${import.meta.env.BASE_URL}pokeball.svg`;
 
 export const NavigationBar = () => {
-  const { max } = useContext(PokemonContext);
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const currentPokemon = Number(id) || 1;
+  const { data } = useSpeciesList();
+  const max = data?.pokemonList.length ?? 1;
 
   return (
     <div className="p-2 w-full max-w-5xl">

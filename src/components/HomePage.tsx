@@ -1,51 +1,17 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { fetchGraphQL, GENERATIONS_QUERY } from "@/lib/pokeapi";
+import { useGenerations } from "@/lib/queries";
 import { generationLabel } from "@/lib/generations";
 import { pixelSpriteUrl } from "@/lib/sprites";
 import { formatName } from "@/lib/utils";
-import { PokemonContext } from "@/Providers/PokemonProvider";
-
-interface GenerationSpecies {
-  id: number;
-  name: string;
-}
-
-interface Generation {
-  id: number;
-  name: string;
-  species: GenerationSpecies[];
-}
-
-interface GenerationsResponse {
-  generations: Generation[];
-}
 
 const padId = (id: number) => String(id).padStart(4, "0");
 
 export const HomePage = () => {
-  const { setMax } = useContext(PokemonContext);
-  const [generations, setGenerations] = useState<Generation[]>([]);
+  const { data, isLoading, isError, error, refetch } = useGenerations();
+  const generations = useMemo(() => data?.generations ?? [], [data]);
   const [selectedGen, setSelectedGen] = useState<number>(1);
   const [filter, setFilter] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchGraphQL<GenerationsResponse>(GENERATIONS_QUERY)
-      .then((data) => {
-        if (cancelled) return;
-        setGenerations(data.generations);
-        const total = data.generations.reduce(
-          (sum, gen) => sum + gen.species.length,
-          0,
-        );
-        if (total > 0) setMax(total);
-      })
-      .catch(console.error);
-    return () => {
-      cancelled = true;
-    };
-  }, [setMax]);
 
   const currentSpecies = useMemo(() => {
     const all = generations.find((g) => g.id === selectedGen)?.species ?? [];
@@ -67,6 +33,19 @@ export const HomePage = () => {
           Pick a generation, choose a Pokémon.
         </p>
       </header>
+
+      {isError && (
+        <div className="pixel-panel-flat p-4 mb-6 max-w-md text-center">
+          <p className="mb-3">Failed to load: {(error as Error)?.message}</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="pixel-button"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <nav
         aria-label="Generations"
@@ -102,7 +81,13 @@ export const HomePage = () => {
         />
       </div>
 
-      {currentSpecies.length === 0 && filter.trim() !== "" && (
+      {isLoading && (
+        <p className="font-pixel text-xs text-(--color-gb-shadow) mb-8">
+          Loading Pokédex…
+        </p>
+      )}
+
+      {!isLoading && currentSpecies.length === 0 && filter.trim() !== "" && (
         <p className="font-pixel text-xs text-(--color-gb-shadow) mb-8">
           No Pokémon match &quot;{filter}&quot;.
         </p>

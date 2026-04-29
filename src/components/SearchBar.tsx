@@ -1,6 +1,6 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { PokemonContext } from "@/Providers/PokemonProvider";
+import { useSpeciesList } from "@/lib/queries";
 import {
   Command,
   CommandEmpty,
@@ -9,43 +9,20 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { fetchGraphQL, POKEMON_LIST_QUERY } from "@/lib/pokeapi";
 import { formatName } from "@/lib/utils";
-
-interface PokemonEntry {
-  label: string;
-  value: number;
-}
-
-interface PokemonListResponse {
-  pokemonList: Array<{ pokemon_species_id: number; name: string }>;
-}
 
 export const SearchBar = () => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [entries, setEntries] = useState<PokemonEntry[]>([]);
-  const { max } = useContext(PokemonContext);
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
+  const { data } = useSpeciesList();
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchGraphQL<PokemonListResponse>(POKEMON_LIST_QUERY, { limit: max })
-      .then((data) => {
-        if (cancelled) return;
-        setEntries(
-          data.pokemonList.map((entry) => ({
-            value: entry.pokemon_species_id,
-            label: formatName(entry.name),
-          })),
-        );
-      })
-      .catch(console.error);
-    return () => {
-      cancelled = true;
-    };
-  }, [max]);
+  const entries =
+    data?.pokemonList.map((entry) => ({
+      value: entry.id,
+      label: formatName(entry.name),
+    })) ?? [];
 
   useEffect(() => {
     if (!open) return;

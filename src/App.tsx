@@ -1,20 +1,20 @@
 import { Route, Routes } from "react-router";
 import { DetailPage } from "@/components/DetailPage";
 import { HomePage } from "@/components/HomePage";
-import { PokemonContext } from "@/Providers/PokemonProvider";
+import { NotFoundPage } from "@/components/NotFoundPage";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import "@/index.css";
-import { useState } from "react";
 
 function App() {
-  const [max, setMax] = useState<number>(1000);
-
   return (
-    <PokemonContext.Provider value={{ max, setMax }}>
+    <ErrorBoundary>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/pokemon/:id" element={<DetailPage />} />
+        <Route path="/pokemon/:id/:form" element={<DetailPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </PokemonContext.Provider>
+    </ErrorBoundary>
   );
 }
 
