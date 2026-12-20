@@ -1,0 +1,11 @@
+import{r as e}from"./utils-BQ5l03MO.js";import{n as t,t as n}from"./pokeapi-DDbkn2lt.js";import{c as r,l as i,o as a,s as o}from"./index-DEG1tGzx.js";var s=`query typeEfficacy {
+  types: type(where: {id: {_lte: 18}}, order_by: {id: asc}) {
+    id
+    name
+  }
+  efficacy: typeefficacy {
+    damage_factor
+    damage_type_id
+    target_type_id
+  }
+}`,c=()=>t({queryKey:[`type-efficacy`],queryFn:({signal:e})=>n(s,{},e),staleTime:1/0}),l=e=>new Map(e.map(e=>[e.name,e.id])),u=e=>new Map(e.map(e=>[e.id,e.name])),d=(e,t)=>{if(!e||t.length===0)return[];let n=l(e.types),r=u(e.types),i=t.map(e=>n.get(e)).filter(e=>typeof e==`number`);if(i.length===0)return[];let a=new Map;for(let t of e.types){let n=1;for(let r of i){let i=e.efficacy.find(e=>e.damage_type_id===t.id&&e.target_type_id===r),a=i?i.damage_factor/100:1;n*=a}a.set(t.id,n)}return Array.from(a.entries()).map(([e,t])=>({type:r.get(e)??String(e),multiplier:t})).filter(e=>e.multiplier!==1).sort((e,t)=>t.multiplier-e.multiplier)},f=e=>{let t={};for(let n of e){let e=n.multiplier===0?`0×`:n.multiplier===.25?`¼×`:n.multiplier===.5?`½×`:n.multiplier===2?`2×`:n.multiplier===4?`4×`:`${n.multiplier}×`;t[e]||(t[e]=[]),t[e].push(n.type)}return t},p=[`4×`,`2×`,`½×`,`¼×`,`0×`],m=e(),h={"4×":`4× damage from`,"2×":`2× damage from`,"½×":`½× damage from`,"¼×":`¼× damage from`,"0×":`Immune to`},g=({defenderTypes:e})=>{let t=c(),n=t.isLoading||e.length===0,s=d(t.data,e),l=f(s);return(0,m.jsxs)(o,{children:[(0,m.jsxs)(i,{children:[(0,m.jsx)(`h2`,{className:`font-pixel text-base md:text-lg`,children:`Type Matchups`}),(0,m.jsx)(`p`,{className:`text-sm text-(--color-gb-shadow) mt-1`,children:`Damage taken as a defender.`})]}),(0,m.jsx)(r,{children:n?(0,m.jsx)(`p`,{className:`text-base text-(--color-gb-shadow)`,children:`Loading…`}):s.length===0?(0,m.jsx)(`p`,{className:`text-base text-(--color-gb-shadow)`,children:`No notable weaknesses or resistances.`}):(0,m.jsx)(`div`,{className:`space-y-4`,children:p.filter(e=>l[e]?.length).map(e=>(0,m.jsxs)(`div`,{children:[(0,m.jsx)(`div`,{className:`font-pixel text-[0.6rem] uppercase tracking-wide mb-2 text-(--color-gb-shadow)`,children:h[e]??e}),(0,m.jsx)(`div`,{className:`flex flex-wrap gap-2`,children:l[e].map(e=>(0,m.jsx)(a,{type:e,size:`md`},e))})]},e))})})]})};export{g as TypeMatchupCard};
