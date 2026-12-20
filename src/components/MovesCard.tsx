@@ -2,20 +2,15 @@ import { Fragment, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { TypeChip } from "@/components/TypeChip";
-import { PokemonMove } from "@/types/pokemonDataTypes";
 import { groupMovesByMethod } from "@/lib/moves";
+import { usePokemonMoves } from "@/lib/resources/pokemonMoves";
+import { useVersionSelector } from "@/lib/useVersionSelector";
 import { formatName } from "@/lib/utils";
-import {
-  VERSION_GROUP_TO_VERSIONS,
-  VERSION_TO_GROUP,
-} from "@/lib/versionGroups";
+import { VERSION_GROUP_TO_VERSIONS } from "@/lib/versionGroups";
 
 interface MovesCardProps {
-  moves: PokemonMove[];
-  loading?: boolean;
-  generationId?: number | null;
-  version?: string | null;
-  onVersionChange?: (version: string) => void;
+  speciesId: number;
+  formName: string;
 }
 
 const METHOD_LABELS: Record<string, string> = {
@@ -57,12 +52,20 @@ const DAMAGE_CLASS_LABEL: Record<string, string> = {
 };
 
 export const MovesCard = ({
-  moves,
-  loading = false,
-  generationId = null,
-  version = null,
-  onVersionChange,
+  speciesId,
+  formName,
 }: MovesCardProps) => {
+  const { gen: generationId, versionGroup: currentVG, setVersion } =
+    useVersionSelector();
+  const movesQuery = usePokemonMoves(speciesId);
+  const loading = movesQuery.isLoading;
+  const moves = useMemo(() => {
+    const form = movesQuery.data?.pokemon.forms.find(
+      (f) => f.form_name === formName,
+    );
+    return form?.pokemonInfo.pokemonMoves ?? [];
+  }, [movesQuery.data, formName]);
+
   const versionGroups = useMemo(() => {
     const map = new Map<string, number>();
     for (const m of moves) {
@@ -83,27 +86,20 @@ export const MovesCard = ({
     [versionGroups, generationId],
   );
 
-  const versionDerivedVG = version ? VERSION_TO_GROUP[version] ?? null : null;
-  const currentVG = useMemo(() => {
-    if (
-      versionDerivedVG &&
-      visibleVersionGroups.some((vg) => vg.name === versionDerivedVG)
-    ) {
-      return versionDerivedVG;
-    }
-    return visibleVersionGroups[visibleVersionGroups.length - 1]?.name ?? null;
-  }, [versionDerivedVG, visibleVersionGroups]);
+  const effectiveVG =
+    currentVG && visibleVersionGroups.some((vg) => vg.name === currentVG)
+      ? currentVG
+      : visibleVersionGroups[visibleVersionGroups.length - 1]?.name ?? null;
 
   const handleVGChange = (vg: string) => {
-    if (!onVersionChange) return;
     const next = VERSION_GROUP_TO_VERSIONS[vg]?.[0];
-    if (next) onVersionChange(next);
+    if (next) setVersion(next);
   };
 
   const filteredMoves = useMemo(
     () =>
-      currentVG ? moves.filter((m) => m.versionGroup.name === currentVG) : [],
-    [moves, currentVG],
+      effectiveVG ? moves.filter((m) => m.versionGroup.name === effectiveVG) : [],
+    [moves, effectiveVG],
   );
 
   const grouped = useMemo(
@@ -139,14 +135,14 @@ export const MovesCard = ({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              {visibleVersionGroups.length > 1 && currentVG ? (
+              {visibleVersionGroups.length > 1 && effectiveVG ? (
                 <label className="flex items-center gap-2">
                   <span className="font-pixel text-[0.55rem] uppercase">
                     Game
                   </span>
                   <PixelSelect
                     ariaLabel="Version group"
-                    value={currentVG}
+                    value={effectiveVG}
                     onChange={(v) => {
                       handleVGChange(v);
                       setExpandedKey(null);

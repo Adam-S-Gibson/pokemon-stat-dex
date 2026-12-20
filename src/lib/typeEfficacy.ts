@@ -1,7 +1,5 @@
-import {
-  TypeEfficacyResponse,
-  TypeEntry,
-} from "@/types/pokemonDataTypes";
+import { TypeEfficacyResponse } from "@/lib/resources/typeEfficacy";
+import { TypeEntry } from "@/types/pokemonDataTypes";
 
 export interface DefenseMatchup {
   type: string;

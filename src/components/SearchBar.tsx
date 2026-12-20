@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { useSpeciesList } from "@/lib/queries";
+import { useSpeciesList } from "@/lib/resources/speciesList";
 import {
   Command,
   CommandEmpty,

@@ -1,6 +1,6 @@
 import { lazy, Suspense, SVGProps } from "react";
 import { useNavigate, useParams } from "react-router";
-import { useSpeciesList } from "@/lib/queries";
+import { useSpeciesList } from "@/lib/resources/speciesList";
 
 const loadSearchBar = () =>
   import("@/components/SearchBar").then((m) => ({ default: m.SearchBar }));

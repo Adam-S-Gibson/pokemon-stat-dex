@@ -2,16 +2,14 @@ import { useMemo } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { EncounterRecord } from "@/types/pokemonDataTypes";
+import { useEncounters } from "@/lib/resources/encounters";
+import { useVersionSelector } from "@/lib/useVersionSelector";
 import { formatName } from "@/lib/utils";
 import { VERSIONS_BY_GENERATION } from "@/lib/versionGroups";
 
 interface EncountersCardProps {
-  encounters?: EncounterRecord[];
-  loading?: boolean;
+  speciesId: number;
   firstGenerationId?: number | null;
-  generationId?: number | null;
-  version?: string | null;
-  onVersionChange?: (version: string) => void;
 }
 
 const formatLabel = (name: string) =>
@@ -124,13 +122,13 @@ const buildVersionOptions = (
 };
 
 export const EncountersCard = ({
-  encounters,
-  loading,
+  speciesId,
   firstGenerationId,
-  generationId = null,
-  version = null,
-  onVersionChange,
 }: EncountersCardProps) => {
+  const { gen: generationId, version, setVersion } = useVersionSelector();
+  const encountersQuery = useEncounters(speciesId);
+  const loading = encountersQuery.isLoading;
+  const encounters = encountersQuery.data?.encounters;
   const grouped = useMemo(
     () => groupByVersion(encounters ?? []),
     [encounters],
@@ -179,7 +177,7 @@ export const EncountersCard = ({
                 <PixelSelect
                   ariaLabel="Game version"
                   value={current}
-                  onChange={(v) => onVersionChange?.(v)}
+                  onChange={(v) => setVersion(v)}
                   options={options.map((opt) => ({
                     value: opt.value,
                     label: opt.label,

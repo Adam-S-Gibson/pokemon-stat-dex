@@ -1,13 +1,12 @@
 import { Link } from "react-router";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { EvolutionSpecies } from "@/types/pokemonDataTypes";
 import { EvolutionNode, buildEvolutionTree } from "@/lib/evolution";
+import { useEvolutionChain } from "@/lib/resources/evolutionChain";
 import { pixelSpriteUrl } from "@/lib/sprites";
 import { formatName } from "@/lib/utils";
 
 interface EvolutionCardProps {
-  species?: EvolutionSpecies[];
-  loading?: boolean;
+  chainId: number | null;
   currentSpeciesId?: number;
   shiny?: boolean;
 }
@@ -84,11 +83,13 @@ const Branch = ({
 );
 
 export const EvolutionCard = ({
-  species,
-  loading,
+  chainId,
   currentSpeciesId,
   shiny,
 }: EvolutionCardProps) => {
+  const chainQuery = useEvolutionChain(chainId);
+  const loading = chainQuery.isLoading;
+  const species = chainQuery.data?.chain?.species;
   const trees = species ? buildEvolutionTree(species) : [];
   const hasEvolutions = trees.some(
     (t) => t.children.length > 0 || trees.length > 1,

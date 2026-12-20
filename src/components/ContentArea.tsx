@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { AlternativeForms } from "@/components/AlternativeForms";
 import { LazyMount } from "@/components/LazyMount";
@@ -6,19 +6,10 @@ import { NotFoundPage } from "@/components/NotFoundPage";
 import { PokemonTitleCard } from "@/components/PokemonTitleCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StatsCard } from "@/components/StatsCard";
-import {
-  useEncounters,
-  useEvolutionChain,
-  usePokemonCore,
-  usePokemonMoves,
-  useTypeEfficacy,
-} from "@/lib/queries";
-import { normalizePokemon } from "@/lib/normalize";
+import { usePokemonDetail } from "@/lib/resources/pokemonDetail";
+import { VersionSelectorProvider } from "@/lib/VersionSelectorProvider";
+import { useVersionSelector } from "@/lib/useVersionSelector";
 import { formatName } from "@/lib/utils";
-import {
-  VERSIONS_BY_GENERATION,
-  VERSION_TO_GENERATION,
-} from "@/lib/versionGroups";
 
 const AbilitiesCard = lazy(() =>
   import("@/components/AbilitiesCard").then((m) => ({
@@ -62,7 +53,6 @@ const PLACEHOLDER_IMAGE = "https://placehold.co/400";
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 const generationLabel = (gen: number): string =>
   gen >= 1 && gen <= ROMAN.length ? `Gen ${ROMAN[gen - 1]}` : `Gen ${gen}`;
-const LATEST_GENERATION = 9;
 
 const formHref = (speciesId: number, formName: string): string =>
   formName ? `/pokemon/${speciesId}/${formName}` : `/pokemon/${speciesId}`;
@@ -74,61 +64,39 @@ const CardSkeleton = ({ className = "" }: { className?: string }) => (
 export const ContentArea = () => {
   const { id, form: formParam } = useParams<{ id: string; form?: string }>();
   const speciesId = Number(id);
-  const [shiny, setShiny] = useState(false);
 
-  const validId = Number.isInteger(speciesId) && speciesId > 0;
-  const core = usePokemonCore(validId ? speciesId : 0);
-  const moves = usePokemonMoves(validId ? speciesId : 0);
-  const chainId = core.data?.species?.evolution_chain_id ?? null;
-  const evolution = useEvolutionChain(chainId);
-  const efficacy = useTypeEfficacy();
-  const encounters = useEncounters(validId ? speciesId : 0);
+  const detail = usePokemonDetail(speciesId, formParam);
 
-  const forms = core.data?.pokemon.forms.map(normalizePokemon) ?? [];
-  const activeForm =
-    (formParam
-      ? forms.find((f) => f.formName === formParam)
-      : forms.find((f) => f.isDefault)) ?? forms[0];
-  const altForms = activeForm
-    ? forms.filter((f) => f !== activeForm)
-    : [];
-  const pokemon = activeForm;
-  const species = core.data?.species ?? null;
+  if (detail.status === "invalid" || detail.status === "not-found") {
+    return <NotFoundPage />;
+  }
+  if (detail.status === "error") {
+    return (
+      <NotFoundPage
+        title="Couldn't load"
+        message={detail.error?.message ?? "PokeAPI request failed."}
+      />
+    );
+  }
 
-  const movesForForm = moves.data?.pokemon.forms.find(
-    (f) => f.form_name === (pokemon?.formName ?? ""),
+  return (
+    <VersionSelectorProvider introGen={detail.species?.generation_id ?? null}>
+      <DetailLayout speciesId={speciesId} detail={detail} />
+    </VersionSelectorProvider>
   );
-  const moveList = movesForForm?.pokemonInfo.pokemonMoves ?? [];
+};
 
-  const introGen = species?.generation_id ?? null;
-  const availableGenerations = useMemo(() => {
-    if (introGen === null) return [];
-    const gens: number[] = [];
-    for (let g = introGen; g <= LATEST_GENERATION; g++) gens.push(g);
-    return gens;
-  }, [introGen]);
-
-  const [genOverride, setGenOverride] = useState<number | null>(null);
-  const [versionOverride, setVersionOverride] = useState<string | null>(null);
-
-  const selectedGen: number | null =
-    introGen === null
-      ? null
-      : genOverride === null
-        ? LATEST_GENERATION
-        : Math.max(genOverride, introGen);
-
-  const selectedVersion: string | null = (() => {
-    if (selectedGen === null) return null;
-    if (
-      versionOverride &&
-      VERSION_TO_GENERATION[versionOverride] === selectedGen
-    ) {
-      return versionOverride;
-    }
-    const versions = VERSIONS_BY_GENERATION[selectedGen] ?? [];
-    return versions[versions.length - 1] ?? null;
-  })();
+const DetailLayout = ({
+  speciesId,
+  detail,
+}: {
+  speciesId: number;
+  detail: ReturnType<typeof usePokemonDetail>;
+}) => {
+  const { activeForm: pokemon, altForms, species } = detail;
+  const [shiny, setShiny] = useState(false);
+  const { gen: selectedGen, availableGenerations, setGen } =
+    useVersionSelector();
 
   useEffect(() => {
     if (!pokemon) return;
@@ -138,14 +106,6 @@ export const ContentArea = () => {
       setMetaTag("description", flavor.replace(/\s+/g, " ").trim());
     }
   }, [pokemon, species]);
-
-  if (!validId) return <NotFoundPage />;
-  if (
-    core.isSuccess &&
-    (core.data.pokemon.forms.length === 0 || !core.data.species)
-  ) {
-    return <NotFoundPage />;
-  }
 
   const typeNames = pokemon?.pokemonTypes.map((t) => t.pokemonType.name) ?? [];
   const titleArtwork = pokemon?.officialArtwork ?? PLACEHOLDER_IMAGE;
@@ -208,7 +168,7 @@ export const ContentArea = () => {
                   role="tab"
                   aria-selected={isActive}
                   aria-pressed={isActive}
-                  onClick={() => setGenOverride(gen)}
+                  onClick={() => setGen(gen)}
                   className={`pixel-button text-[0.55rem]! ${
                     isActive ? "bg-(--color-gb-screen-light)" : ""
                   }`}
@@ -227,7 +187,7 @@ export const ContentArea = () => {
       <section className="mt-4">
         <LazyMount fallback={<CardSkeleton />}>
           <Suspense fallback={<CardSkeleton />}>
-            <PokedexEntryCard species={species} generationId={selectedGen} />
+            <PokedexEntryCard species={species} />
           </Suspense>
         </LazyMount>
       </section>
@@ -259,11 +219,7 @@ export const ContentArea = () => {
       <section className="mt-4">
         <LazyMount fallback={<CardSkeleton />}>
           <Suspense fallback={<CardSkeleton />}>
-            <TypeMatchupCard
-              efficacy={efficacy.data}
-              defenderTypes={typeNames}
-              loading={efficacy.isLoading || !pokemon}
-            />
+            <TypeMatchupCard defenderTypes={typeNames} />
           </Suspense>
         </LazyMount>
       </section>
@@ -272,8 +228,7 @@ export const ContentArea = () => {
         <LazyMount fallback={<CardSkeleton />}>
           <Suspense fallback={<CardSkeleton />}>
             <EvolutionCard
-              species={evolution.data?.chain?.species ?? undefined}
-              loading={evolution.isLoading}
+              chainId={detail.evolutionChainId}
               currentSpeciesId={speciesId}
               shiny={shiny}
             />
@@ -310,13 +265,14 @@ export const ContentArea = () => {
       <section className="mt-4">
         <LazyMount fallback={<CardSkeleton />}>
           <Suspense fallback={<CardSkeleton />}>
-            <MovesCard
-              moves={moveList}
-              loading={moves.isLoading}
-              generationId={selectedGen}
-              version={selectedVersion}
-              onVersionChange={setVersionOverride}
-            />
+            {pokemon ? (
+              <MovesCard
+                speciesId={speciesId}
+                formName={pokemon.formName ?? ""}
+              />
+            ) : (
+              <CardSkeleton />
+            )}
           </Suspense>
         </LazyMount>
       </section>
@@ -325,12 +281,8 @@ export const ContentArea = () => {
         <LazyMount fallback={<CardSkeleton />}>
           <Suspense fallback={<CardSkeleton />}>
             <EncountersCard
-              encounters={encounters.data?.encounters}
-              loading={encounters.isLoading}
+              speciesId={speciesId}
               firstGenerationId={species?.generation_id ?? null}
-              generationId={selectedGen}
-              version={selectedVersion}
-              onVersionChange={setVersionOverride}
             />
           </Suspense>
         </LazyMount>

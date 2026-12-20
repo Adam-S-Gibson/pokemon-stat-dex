@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SpeciesData } from "@/types/pokemonDataTypes";
+import { useVersionSelector } from "@/lib/useVersionSelector";
 import { formatName } from "@/lib/utils";
 
 interface PokedexEntryCardProps {
   species?: SpeciesData | null;
-  generationId: number | null;
 }
 
 const cleanFlavor = (text: string) =>
@@ -18,8 +18,8 @@ interface MergedEntry {
 
 export const PokedexEntryCard = ({
   species,
-  generationId,
 }: PokedexEntryCardProps) => {
+  const { gen: generationId } = useVersionSelector();
   const entries = useMemo<MergedEntry[]>(() => {
     if (!species || generationId === null) return [];
     const matches = species.flavorTexts.filter(

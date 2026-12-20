@@ -154,24 +154,6 @@ export interface PokemonForm {
   };
 }
 
-export interface PokemonCoreResponse {
-  pokemon: { forms: PokemonForm[] };
-  species: SpeciesData | null;
-  pokemonCount: { aggregate: { count: number } };
-}
-
-export interface PokemonMovesForm {
-  form_name: string;
-  pokemonInfo: {
-    id: number;
-    pokemonMoves: PokemonMove[];
-  };
-}
-
-export interface PokemonMovesResponse {
-  pokemon: { forms: PokemonMovesForm[] };
-}
-
 export interface EvolutionDetail {
   min_level: number | null;
   min_happiness: number | null;
@@ -200,13 +182,6 @@ export interface EvolutionSpecies {
   evolutions: EvolutionDetail[];
 }
 
-export interface EvolutionChainResponse {
-  chain: {
-    id: number;
-    species: EvolutionSpecies[];
-  } | null;
-}
-
 export interface TypeEfficacyRow {
   damage_factor: number;
   damage_type_id: number;
@@ -216,11 +191,6 @@ export interface TypeEfficacyRow {
 export interface TypeEntry {
   id: number;
   name: string;
-}
-
-export interface TypeEfficacyResponse {
-  types: TypeEntry[];
-  efficacy: TypeEfficacyRow[];
 }
 
 export interface EncounterSlot {
@@ -239,6 +209,3 @@ export interface EncounterRecord {
   slot: EncounterSlot | null;
 }
 
-export interface EncountersResponse {
-  encounters: EncounterRecord[];
-}

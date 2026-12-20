@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { useGenerations } from "@/lib/queries";
+import { useGenerations } from "@/lib/resources/generations";
 import { generationLabel } from "@/lib/generations";
 import { pixelSpriteUrl } from "@/lib/sprites";
 import { formatName } from "@/lib/utils";

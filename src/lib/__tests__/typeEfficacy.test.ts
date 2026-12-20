@@ -3,7 +3,7 @@ import {
   computeDefenseMatchups,
   groupMatchups,
 } from "@/lib/typeEfficacy";
-import { TypeEfficacyResponse } from "@/types/pokemonDataTypes";
+import { TypeEfficacyResponse } from "@/lib/resources/typeEfficacy";
 
 const mockEfficacy = (): TypeEfficacyResponse => ({
   types: [

@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TypeChip } from "@/components/TypeChip";
-import { TypeEfficacyResponse } from "@/types/pokemonDataTypes";
+import { useTypeEfficacy } from "@/lib/resources/typeEfficacy";
 import {
   BUCKET_ORDER,
   computeDefenseMatchups,
@@ -8,9 +8,7 @@ import {
 } from "@/lib/typeEfficacy";
 
 interface TypeMatchupCardProps {
-  efficacy?: TypeEfficacyResponse;
   defenderTypes: string[];
-  loading?: boolean;
 }
 
 const BUCKET_DESCRIPTIONS: Record<string, string> = {
@@ -22,11 +20,11 @@ const BUCKET_DESCRIPTIONS: Record<string, string> = {
 };
 
 export const TypeMatchupCard = ({
-  efficacy,
   defenderTypes,
-  loading,
 }: TypeMatchupCardProps) => {
-  const matchups = computeDefenseMatchups(efficacy, defenderTypes);
+  const efficacyQuery = useTypeEfficacy();
+  const loading = efficacyQuery.isLoading || defenderTypes.length === 0;
+  const matchups = computeDefenseMatchups(efficacyQuery.data, defenderTypes);
   const grouped = groupMatchups(matchups);
 
   return (
